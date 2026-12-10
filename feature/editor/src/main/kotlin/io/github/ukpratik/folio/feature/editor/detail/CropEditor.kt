@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -45,14 +46,16 @@ import kotlin.math.roundToInt
 
 private val HandleTouch = 48.dp
 private val HandleRadius = 12.dp
+private val EdgeHandleLength = 28.dp
 private val LoupeRadius = 52.dp
 private const val LOUPE_ZOOM = 2f
 private val Accent = Color(0xFF3FC7B5)
 
 /**
- * S4a crop: the unedited source with 4 draggable corners (48 dp touch), dimmed outside the crop, and a 2×
- * loupe while dragging. Corners commit once on finger-up (D-29). Each corner is also a focusable TalkBack node
- * with 1 % nudge actions (UX §7).
+ * S4a crop: the unedited source with 4 draggable corners (48 dp touch) and a handle in the middle of each side,
+ * dimmed outside the crop, and a 2× loupe while dragging. Dragging a side moves its two corners together (top and
+ * bottom up and down, left and right sideways). Changes commit once on finger-up (D-29). Each corner and side is
+ * also a focusable TalkBack node with 1 % nudge actions (UX §7).
  *
  * Smoothness: a corner follows the finger from the first touch (no drag slop), keeping the offset between the
  * finger and the handle so it never jumps under the finger. The dragged quad is only read in draw and layout
@@ -67,8 +70,11 @@ internal fun CropEditor(
 ) {
     val working = remember(corners) { mutableStateOf(corners ?: CropMath.FULL_IMAGE) }
     val active = remember { mutableStateOf<Corner?>(null) }
+    val activeEdge = remember { mutableStateOf<Edge?>(null) }
     val density = LocalDensity.current
     val touchPx = with(density) { HandleTouch.toPx() } * 1.5f
+    // Within this distance of a corner, the corner wins over a side handle (the 48 dp touch target).
+    val cornerPriorityPx = with(density) { HandleTouch.toPx() }
     val latestCommit by rememberUpdatedState(onCommit)
 
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -82,15 +88,31 @@ internal fun CropEditor(
                 .pointerInput(rect) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
-                        val corner = CropMath.nearestCorner(working.value, down.position.x, down.position.y, rect, touchPx)
+                        val grab = CropMath.grab(working.value, down.position.x, down.position.y, rect, touchPx, cornerPriorityPx)
                             ?: return@awaitEachGesture
+                        if (grab is CropMath.Grab.OfEdge) {
+                            // A side's middle part moves the whole side.
+                            val edge = grab.edge
+                            down.consume()
+                            val start = working.value
+                            activeEdge.value = edge
+                            val completed = drag(down.id) { change ->
+                                change.consume()
+                                val moved = change.position - down.position
+                                working.value = CropMath.moveEdge(start, edge, moved.x / rect.width, moved.y / rect.height)
+                            }
+                            activeEdge.value = null
+                            if (completed) latestCommit(working.value)
+                            return@awaitEachGesture
+                        }
+                        val corner = (grab as CropMath.Grab.OfCorner).corner
                         down.consume()
                         val (cx, cy) = CropMath.toScreen(working.value.point(corner), rect)
-                        val grab = Offset(cx, cy) - down.position
+                        val offset = Offset(cx, cy) - down.position
                         active.value = corner
                         val completed = drag(down.id) { change ->
                             change.consume()
-                            val at = change.position + grab
+                            val at = change.position + offset
                             working.value = working.value.with(corner, CropMath.toImage(at.x, at.y, rect))
                         }
                         active.value = null
@@ -102,6 +124,7 @@ internal fun CropEditor(
             image?.let { drawFitted(it, rect) }
             drawCrop(quad, rect)
             active.value?.let { corner -> image?.let { drawLoupe(it, rect, quad.point(corner), LoupeRadius.toPx()) } }
+            activeEdge.value?.let { edge -> image?.let { drawLoupe(it, rect, CropMath.midpoint(quad, edge), LoupeRadius.toPx()) } }
         }
 
         // Invisible, focusable handles for TalkBack and keyboard users.
@@ -111,7 +134,52 @@ internal fun CropEditor(
                 latestCommit(moved)
             }
         }
+        Edge.entries.forEach { edge ->
+            EdgeNode(edge, { working.value }, rect) { moved ->
+                working.value = moved
+                latestCommit(moved)
+            }
+        }
     }
+}
+
+@Composable
+private fun EdgeNode(edge: Edge, quad: () -> Quad, rect: FitRect, onMove: (Quad) -> Unit) {
+    val density = LocalDensity.current
+    val half = with(density) { HandleTouch.toPx() } / 2
+    val label = stringResource(
+        when (edge) {
+            Edge.TOP -> R.string.detail_edge_top
+            Edge.RIGHT -> R.string.detail_edge_right
+            Edge.BOTTOM -> R.string.detail_edge_bottom
+            Edge.LEFT -> R.string.detail_edge_left
+        },
+    )
+    val actions = if (edge.vertical) {
+        listOf(
+            stringResource(R.string.detail_nudge_up) to -CropMath.NUDGE,
+            stringResource(R.string.detail_nudge_down) to CropMath.NUDGE,
+        )
+    } else {
+        listOf(
+            stringResource(R.string.detail_nudge_left) to -CropMath.NUDGE,
+            stringResource(R.string.detail_nudge_right) to CropMath.NUDGE,
+        )
+    }
+    Box(
+        Modifier
+            .offset {
+                val (x, y) = CropMath.toScreen(CropMath.midpoint(quad(), edge), rect)
+                IntOffset((x - half).roundToInt(), (y - half).roundToInt())
+            }
+            .size(HandleTouch)
+            .semantics {
+                contentDescription = label
+                customActions = actions.map { (name, step) ->
+                    CustomAccessibilityAction(name) { onMove(CropMath.moveEdge(quad(), edge, step, step)); true }
+                }
+            },
+    )
 }
 
 @Composable
@@ -175,6 +243,17 @@ private fun DrawScope.drawCrop(quad: Quad, rect: FitRect) {
     }
     drawPath(outside, Color.Black.copy(alpha = 0.5f))
     drawPath(inner, Accent, style = Stroke(width = 2.5.dp.toPx()))
+    // A short pill in the middle of each side shows it can be dragged.
+    Edge.entries.forEach { edge ->
+        val (ax, ay) = CropMath.toScreen(quad.point(edge.a), rect)
+        val (bx, by) = CropMath.toScreen(quad.point(edge.b), rect)
+        val len = kotlin.math.hypot(bx - ax, by - ay)
+        if (len < EdgeHandleLength.toPx() * 2) return@forEach
+        val mid = Offset((ax + bx) / 2, (ay + by) / 2)
+        val half = Offset(bx - ax, by - ay) * (EdgeHandleLength.toPx() / 2 / len)
+        drawLine(Accent, mid - half, mid + half, strokeWidth = 10.dp.toPx(), cap = StrokeCap.Round)
+        drawLine(Color.White, mid - half, mid + half, strokeWidth = 5.dp.toPx(), cap = StrokeCap.Round)
+    }
     listOf(quad.tl, quad.tr, quad.br, quad.bl).forEach { p ->
         val (x, y) = CropMath.toScreen(p, rect)
         drawCircle(Color.White, radius = HandleRadius.toPx(), center = Offset(x, y))

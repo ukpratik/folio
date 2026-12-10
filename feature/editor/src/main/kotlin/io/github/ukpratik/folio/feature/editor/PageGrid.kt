@@ -46,6 +46,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.ukpratik.folio.core.model.PageStatus
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.foundation.layout.Row
 import io.github.ukpratik.folio.core.model.Page
 import io.github.ukpratik.folio.core.model.PageId
 import io.github.ukpratik.folio.core.ui.components.PageImage
@@ -172,7 +176,9 @@ private fun PageTile(
         ) {
             Box(Modifier.fillMaxSize()) {
                 PageImage(page = page, sizePx = THUMBNAIL_PX, modifier = Modifier.fillMaxSize().padding(10.dp))
-                PageNumberBadge(number, Modifier.align(Alignment.BottomStart).padding(8.dp))
+                PageNumberBadge(number, Modifier.align(Alignment.TopStart).padding(8.dp))
+                // Tells people a tap opens the page editor (crop, rotate, enhance). Hidden while the page imports.
+                if (page.status == PageStatus.READY) EditHint(Modifier.align(Alignment.BottomCenter).padding(8.dp))
             }
         }
         Box(Modifier.align(Alignment.TopEnd)) {
@@ -196,6 +202,28 @@ private fun PageTile(
                 if (number < total) PageMenuItem(moveRight) { select(EditorIntent.Move(page.id, number)) }
                 PageMenuItem(delete, destructive = true) { select(EditorIntent.Delete(page.id)) }
             }
+        }
+    }
+}
+
+@Composable
+private fun EditHint(modifier: Modifier = Modifier) {
+    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.primaryContainer, modifier = modifier) {
+        Row(Modifier.padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                Icons.Outlined.Edit,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(12.dp),
+            )
+            Text(
+                stringResource(R.string.editor_tap_to_edit),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 4.dp),
+            )
         }
     }
 }

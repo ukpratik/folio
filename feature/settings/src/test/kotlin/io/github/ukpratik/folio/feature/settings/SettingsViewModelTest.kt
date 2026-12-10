@@ -10,6 +10,9 @@ import io.github.ukpratik.folio.core.testing.MainDispatcherRule
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
+import io.github.ukpratik.folio.core.model.Adjustments
+import io.github.ukpratik.folio.core.model.Enhancement
+import io.github.ukpratik.folio.core.model.EnhancementMode
 import org.junit.Test
 
 class SettingsViewModelTest {
@@ -30,5 +33,18 @@ class SettingsViewModelTest {
 
     @Test fun showsTheVersion() = runTest {
         assertThat(vm.state.first { it.loaded }.appInfo.versionName).isEqualTo("1.0.0")
+    }
+
+    @Test fun rememberLastEnhancementIsOffByDefaultAndTurningItOffForgetsTheLook() = runTest {
+        assertThat(vm.state.first { it.loaded }.rememberLastEnhancement).isFalse()
+
+        vm.onIntent(SettingsIntent.SetRememberLastEnhancement(true))
+        assertThat(vm.state.first { it.rememberLastEnhancement }.rememberLastEnhancement).isTrue()
+        preferences.update { it.copy(lastEnhancement = Enhancement(EnhancementMode.BW, Adjustments())) }
+
+        vm.onIntent(SettingsIntent.SetRememberLastEnhancement(false))
+        vm.state.first { it.loaded && !it.rememberLastEnhancement }
+        assertThat(preferences.preferences.value.rememberLastEnhancement).isFalse()
+        assertThat(preferences.preferences.value.lastEnhancement).isNull()
     }
 }

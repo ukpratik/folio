@@ -3,6 +3,7 @@ package io.github.ukpratik.folio.core.domain.usecase
 
 import io.github.ukpratik.folio.core.domain.repository.DocumentRepository
 import io.github.ukpratik.folio.core.domain.repository.PageRepository
+import io.github.ukpratik.folio.core.domain.repository.PreferencesRepository
 import io.github.ukpratik.folio.core.domain.time.Clock
 import io.github.ukpratik.folio.core.model.Enhancement
 import io.github.ukpratik.folio.core.model.Page
@@ -24,19 +25,32 @@ class UpdateCorners @Inject constructor(private val pages: PageRepository) {
     suspend operator fun invoke(id: PageId, corners: Quad?) = pages.setCorners(id, corners)
 }
 
+/**
+ * Settings › "Remember last enhancement": while the switch is on, saves the look the user just chose so the
+ * next new pages start with it (see [AddPages]). Does nothing while the switch is off.
+ */
+class RememberLastEnhancement @Inject constructor(private val preferences: PreferencesRepository) {
+    suspend operator fun invoke(enhancement: Enhancement) =
+        preferences.update { if (it.rememberLastEnhancement) it.copy(lastEnhancement = enhancement) else it }
+}
+
 /** FR-12/13 for one page. */
-class SetEnhancement @Inject constructor(private val pages: PageRepository) {
-    suspend operator fun invoke(id: PageId, enhancement: Enhancement) = pages.setEnhancements(mapOf(id to enhancement))
+class SetEnhancement @Inject constructor(private val pages: PageRepository, private val remember: RememberLastEnhancement) {
+    suspend operator fun invoke(id: PageId, enhancement: Enhancement) {
+        pages.setEnhancements(mapOf(id to enhancement))
+        remember(enhancement)
+    }
 }
 
 /**
  * FR-12 "Apply to all pages": copies one look to every page in one transaction.
  * Returns the previous looks so Undo can restore each page exactly.
  */
-class ApplyToAllPages @Inject constructor(private val pages: PageRepository) {
+class ApplyToAllPages @Inject constructor(private val pages: PageRepository, private val remember: RememberLastEnhancement) {
     suspend operator fun invoke(current: List<Page>, enhancement: Enhancement): Map<PageId, Enhancement> {
         val previous = current.associate { it.id to it.enhancement }
         pages.setEnhancements(current.associate { it.id to enhancement })
+        remember(enhancement)
         return previous
     }
 

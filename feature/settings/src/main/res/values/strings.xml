@@ -6,6 +6,8 @@
     <string name="settings_defaults">Defaults for new documents</string>
     <string name="settings_page_size">Page size</string>
     <string name="settings_quality">Quality</string>
+    <string name="settings_remember_look">Remember last enhancement</string>
+    <string name="settings_remember_look_sub">New pages use the filter, brightness and contrast you last chose. When off, every new page starts on Auto.</string>
     <string name="settings_updates">Updates</string>
     <string name="settings_update_reminders">Remind me about updates</string>
     <string name="update_every_launch">Every time I open Folio</string>

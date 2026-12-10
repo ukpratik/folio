@@ -28,6 +28,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material.icons.outlined.AutoFixHigh
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -110,6 +113,13 @@ internal fun SettingsScreen(
                 Row(Icons.Outlined.Description, stringResource(R.string.settings_page_size), stringResource(state.pageSize.labelRes)) { picker = Picker.PAGE_SIZE }
                 RowDivider()
                 Row(Icons.Outlined.Tune, stringResource(R.string.settings_quality), stringResource(state.quality.labelRes)) { picker = Picker.QUALITY }
+                RowDivider()
+                SwitchRow(
+                    Icons.Outlined.AutoFixHigh,
+                    stringResource(R.string.settings_remember_look),
+                    stringResource(R.string.settings_remember_look_sub),
+                    checked = state.rememberLastEnhancement,
+                ) { onIntent(SettingsIntent.SetRememberLastEnhancement(it)) }
             }
             if (state.appInfo.supportsUpdatePrompts) {
                 Group(stringResource(R.string.settings_updates)) {
@@ -189,6 +199,19 @@ private fun Row(icon: ImageVector, label: String, sub: String?, onClick: () -> U
         leadingContent = { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
         modifier = Modifier.clickable(onClick = onClick),
+    )
+}
+
+@Composable
+private fun SwitchRow(icon: ImageVector, label: String, sub: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    ListItem(
+        headlineContent = { Text(label, style = MaterialTheme.typography.bodyLarge) },
+        supportingContent = { Text(sub) },
+        leadingContent = { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+        // The whole row toggles (one TalkBack node with a switch role); the Switch itself is just the indicator.
+        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
     )
 }
 

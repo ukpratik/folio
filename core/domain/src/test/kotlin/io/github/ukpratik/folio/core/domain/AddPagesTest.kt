@@ -17,6 +17,10 @@ import io.github.ukpratik.folio.core.testing.FakeImportEngine
 import io.github.ukpratik.folio.core.testing.FakePageRepository
 import io.github.ukpratik.folio.core.testing.FakePreferencesRepository
 import kotlinx.coroutines.test.runTest
+import io.github.ukpratik.folio.core.model.Adjustments
+import io.github.ukpratik.folio.core.model.Enhancement
+import io.github.ukpratik.folio.core.model.EnhancementMode
+import io.github.ukpratik.folio.core.model.UserPreferences
 import org.junit.Test
 
 class AddPagesTest {
@@ -24,7 +28,7 @@ class AddPagesTest {
     private val pages = FakePageRepository(clock)
     private val documents = FakeDocumentRepository(clock)
     private val engine = FakeImportEngine()
-    private val addPages = AddPages(pages, documents, engine, clock)
+    private val addPages = AddPages(pages, documents, engine, clock, FakePreferencesRepository())
     private fun sources(n: Int) = (1..n).map { ImportSource("content://img/$it") }
 
     @Test fun appendsPagesInOrderAndEnqueuesImports() = runTest {
@@ -52,5 +56,28 @@ class AddPagesTest {
         assertThat(outcome).isInstanceOf(Outcome.Success::class.java)
         assertThat(documents.all.single().title).startsWith("Folio_")
         assertThat(start(emptyList())).isNull()
+    }
+
+    private val look = Enhancement(EnhancementMode.BW, Adjustments(brightness = 0.25f, contrast = -0.1f))
+
+    @Test fun newPagesStartWithTheDefaultLookWhenRememberIsOff() = runTest {
+        val prefs = FakePreferencesRepository(UserPreferences(rememberLastEnhancement = false, lastEnhancement = look))
+        val doc = documents.create("d")
+        AddPages(pages, documents, engine, clock, prefs)(doc.id, sources(2))
+        assertThat(pages.current.map { it.enhancement }.toSet()).containsExactly(Enhancement(EnhancementMode.AUTO, Adjustments()))
+    }
+
+    @Test fun newPagesStartWithTheLastLookWhenRememberIsOn() = runTest {
+        val prefs = FakePreferencesRepository(UserPreferences(rememberLastEnhancement = true, lastEnhancement = look))
+        val doc = documents.create("d")
+        AddPages(pages, documents, engine, clock, prefs)(doc.id, sources(2))
+        assertThat(pages.current.map { it.enhancement }.toSet()).containsExactly(look)
+    }
+
+    @Test fun rememberOnWithNothingSavedYetUsesTheDefaultLook() = runTest {
+        val prefs = FakePreferencesRepository(UserPreferences(rememberLastEnhancement = true, lastEnhancement = null))
+        val doc = documents.create("d")
+        AddPages(pages, documents, engine, clock, prefs)(doc.id, sources(1))
+        assertThat(pages.current.single().mode).isEqualTo(EnhancementMode.AUTO)
     }
 }

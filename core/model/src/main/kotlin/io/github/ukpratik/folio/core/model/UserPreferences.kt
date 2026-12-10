@@ -13,6 +13,10 @@ data class UserPreferences(
     val updateReminder: UpdateReminder = UpdateReminder.EVERY_LAUNCH,
     /** When the user last tapped "Later" on an update prompt (epoch millis). */
     val lastUpdatePromptAt: Long? = null,
+    /** Settings switch: new pages start with [lastEnhancement] instead of the default look. Off by default. */
+    val rememberLastEnhancement: Boolean = false,
+    /** The look (filter, brightness, contrast) the user last chose while [rememberLastEnhancement] was on. */
+    val lastEnhancement: Enhancement? = null,
 )
 
 enum class UpdateReminder(val intervalMillis: Long) {

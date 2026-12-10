@@ -6,6 +6,7 @@ import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import io.github.ukpratik.folio.core.domain.usecase.ApplyToAllPages
 import io.github.ukpratik.folio.core.domain.usecase.ResetPage
+import io.github.ukpratik.folio.core.domain.usecase.RememberLastEnhancement
 import io.github.ukpratik.folio.core.domain.usecase.RotatePage
 import io.github.ukpratik.folio.core.domain.usecase.SetEnhancement
 import io.github.ukpratik.folio.core.domain.usecase.UpdateCorners
@@ -17,6 +18,7 @@ import io.github.ukpratik.folio.core.model.PointF01
 import io.github.ukpratik.folio.core.model.Quad
 import io.github.ukpratik.folio.core.model.Rotation
 import io.github.ukpratik.folio.core.testing.FakeClock
+import io.github.ukpratik.folio.core.testing.FakePreferencesRepository
 import io.github.ukpratik.folio.core.testing.FakeDocumentRepository
 import io.github.ukpratik.folio.core.testing.FakePageRepository
 import io.github.ukpratik.folio.core.testing.MainDispatcherRule
@@ -52,7 +54,7 @@ class PageDetailViewModelTest {
         pages.insertAll((0 until 3).map { Page(PageId("p$it"), doc, it, "s$it", corners = autoCorners, autoCorners = autoCorners) })
         return PageDetailViewModel(
             SavedStateHandle(mapOf(PageDetailDestination.ARG_DOCUMENT_ID to doc.value, PageDetailDestination.ARG_PAGE_ID to start)),
-            pages, UpdateCorners(pages), RotatePage(pages, documents), SetEnhancement(pages), ApplyToAllPages(pages), ResetPage(pages),
+            pages, UpdateCorners(pages), RotatePage(pages, documents), SetEnhancement(pages, RememberLastEnhancement(FakePreferencesRepository())), ApplyToAllPages(pages, RememberLastEnhancement(FakePreferencesRepository())), ResetPage(pages),
         )
     }
 

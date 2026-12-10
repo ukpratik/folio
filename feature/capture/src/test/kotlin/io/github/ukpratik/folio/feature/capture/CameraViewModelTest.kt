@@ -42,8 +42,8 @@ class CameraViewModelTest {
         DocumentFrameAnalyzer(noDetection),
         prefs,
         files,
-        AddPages(pages, documents, engine, clock),
-        StartDocumentFromImages(CreateDocument(documents, FakePreferencesRepository(), clock), AddPages(pages, documents, engine, clock)),
+        AddPages(pages, documents, engine, clock, FakePreferencesRepository()),
+        StartDocumentFromImages(CreateDocument(documents, FakePreferencesRepository(), clock), AddPages(pages, documents, engine, clock, FakePreferencesRepository())),
     )
 
     @Test fun firstVisitShowsRationaleAndRememberingTheAskLeadsToDeniedScreen() = runTest {

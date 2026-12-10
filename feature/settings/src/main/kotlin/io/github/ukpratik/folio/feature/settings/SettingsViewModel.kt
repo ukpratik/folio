@@ -24,6 +24,8 @@ data class SettingsState(
     val pageSize: PageSize = PageSize.A4,
     val quality: QualityPreset = QualityPreset.BALANCED,
     val updateReminder: UpdateReminder = UpdateReminder.EVERY_LAUNCH,
+    /** New pages start with the last chosen filter, brightness and contrast. Off: every new page starts on Auto. */
+    val rememberLastEnhancement: Boolean = false,
     val appInfo: AppInfo,
 )
 
@@ -31,6 +33,7 @@ sealed interface SettingsIntent {
     data class SetPageSize(val pageSize: PageSize) : SettingsIntent
     data class SetQuality(val quality: QualityPreset) : SettingsIntent
     data class SetUpdateReminder(val reminder: UpdateReminder) : SettingsIntent
+    data class SetRememberLastEnhancement(val enabled: Boolean) : SettingsIntent
 }
 
 /** S8 (FR-34): defaults for new documents. Existing documents keep their own remembered settings. */
@@ -47,6 +50,7 @@ class SettingsViewModel @Inject constructor(
             pageSize = prefs.defaultPageSize ?: ExportSettings.defaultPageSizeFor(region),
             quality = prefs.defaultQuality,
             updateReminder = prefs.updateReminder,
+            rememberLastEnhancement = prefs.rememberLastEnhancement,
             appInfo = appInfo,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsState(appInfo = appInfo))
@@ -58,6 +62,10 @@ class SettingsViewModel @Inject constructor(
                 is SettingsIntent.SetQuality -> preferences.update { it.copy(defaultQuality = intent.quality) }
                 // A new choice starts fresh, so the next update is offered on the next launch.
                 is SettingsIntent.SetUpdateReminder -> preferences.update { it.copy(updateReminder = intent.reminder, lastUpdatePromptAt = null) }
+                // Turning it off forgets the saved look, so turning it on again starts from the default until the next edit.
+                is SettingsIntent.SetRememberLastEnhancement -> preferences.update {
+                    it.copy(rememberLastEnhancement = intent.enabled, lastEnhancement = if (intent.enabled) it.lastEnhancement else null)
+                }
             }
         }
     }

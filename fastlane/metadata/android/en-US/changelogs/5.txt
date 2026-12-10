@@ -1,0 +1,3 @@
+• Crop: drag a whole side of the frame from the handle in its middle, not just the corners.
+• Settings: new "Remember last enhancement" switch. When on, new pages start with the filter, brightness and contrast you last chose.
+• Each page now shows "Tap to edit image".

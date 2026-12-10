@@ -9,6 +9,7 @@
     <string name="editor_add_scan_short">Scan</string>
     <string name="editor_add_import">Import images</string>
     <string name="editor_page_description">Page %1$d</string>
+    <string name="editor_tap_to_edit">Tap to edit image</string>
     <string name="editor_page_options">Page %1$d options</string>
     <string name="editor_rotate">Rotate</string>
     <string name="editor_duplicate">Duplicate</string>
@@ -52,6 +53,10 @@
     <string name="detail_corner_tr">Top-right corner</string>
     <string name="detail_corner_br">Bottom-right corner</string>
     <string name="detail_corner_bl">Bottom-left corner</string>
+    <string name="detail_edge_top">Top edge</string>
+    <string name="detail_edge_right">Right edge</string>
+    <string name="detail_edge_bottom">Bottom edge</string>
+    <string name="detail_edge_left">Left edge</string>
     <string name="detail_nudge_up">Move up</string>
     <string name="detail_nudge_down">Move down</string>
     <string name="detail_nudge_left">Move left</string>

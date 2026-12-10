@@ -18,6 +18,7 @@ import io.github.ukpratik.folio.core.model.PageId
 import io.github.ukpratik.folio.core.model.PageStatus
 import io.github.ukpratik.folio.core.model.Rotation
 import io.github.ukpratik.folio.core.testing.FakeClock
+import io.github.ukpratik.folio.core.testing.FakePreferencesRepository
 import io.github.ukpratik.folio.core.testing.FakeDocumentFiles
 import io.github.ukpratik.folio.core.testing.FakeExportEngine
 import io.github.ukpratik.folio.core.testing.FakeDocumentRepository
@@ -47,7 +48,7 @@ class EditorViewModelTest {
             documents, pages, engine,
             MovePage(pages), RotatePage(pages, documents), DuplicatePage(pages, documents, clock),
             DeletePage(pages), RestorePage(pages), RenameDocument(documents, files),
-            AddPages(pages, documents, engine, clock), DeleteDocument(documents, files, FakeExportEngine()),
+            AddPages(pages, documents, engine, clock, FakePreferencesRepository()), DeleteDocument(documents, files, FakeExportEngine()),
         )
     }
 

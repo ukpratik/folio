@@ -6,11 +6,15 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.ukpratik.folio.core.domain.repository.PreferencesRepository
+import io.github.ukpratik.folio.core.model.Adjustments
+import io.github.ukpratik.folio.core.model.Enhancement
+import io.github.ukpratik.folio.core.model.EnhancementMode
 import io.github.ukpratik.folio.core.model.PageSize
 import io.github.ukpratik.folio.core.model.QualityPreset
 import io.github.ukpratik.folio.core.model.UpdateReminder
@@ -39,6 +43,17 @@ internal class DataStorePreferencesRepository @Inject constructor(
             prefs.putOrRemove(SAVE_FOLDER, next.lastSaveFolderUri)
             prefs[UPDATE_REMINDER] = next.updateReminder.name
             next.lastUpdatePromptAt.let { at -> if (at == null) prefs.remove(UPDATE_PROMPTED_AT) else prefs[UPDATE_PROMPTED_AT] = at }
+            prefs[REMEMBER_LOOK] = next.rememberLastEnhancement
+            val look = next.lastEnhancement
+            if (look == null) {
+                prefs.remove(LOOK_MODE)
+                prefs.remove(LOOK_BRIGHTNESS)
+                prefs.remove(LOOK_CONTRAST)
+            } else {
+                prefs[LOOK_MODE] = look.mode.name
+                prefs[LOOK_BRIGHTNESS] = look.adjustments.brightness
+                prefs[LOOK_CONTRAST] = look.adjustments.contrast
+            }
         }
     }
 
@@ -50,7 +65,15 @@ internal class DataStorePreferencesRepository @Inject constructor(
         updateReminder = this[UPDATE_REMINDER]?.let { name -> UpdateReminder.entries.firstOrNull { it.name == name } }
             ?: UpdateReminder.EVERY_LAUNCH,
         lastUpdatePromptAt = this[UPDATE_PROMPTED_AT],
+        rememberLastEnhancement = this[REMEMBER_LOOK] ?: false,
+        lastEnhancement = lastLook(),
     )
+
+    /** The saved look, or null if none is saved or it doesn't decode (an unknown mode or out-of-range value). */
+    private fun Preferences.lastLook(): Enhancement? {
+        val mode = this[LOOK_MODE]?.let { name -> EnhancementMode.entries.firstOrNull { it.name == name } } ?: return null
+        return runCatching { Enhancement(mode, Adjustments(this[LOOK_BRIGHTNESS] ?: 0f, this[LOOK_CONTRAST] ?: 0f)) }.getOrNull()
+    }
 
     private fun androidx.datastore.preferences.core.MutablePreferences.putOrRemove(key: Preferences.Key<String>, value: String?) {
         if (value == null) remove(key) else this[key] = value
@@ -63,5 +86,9 @@ internal class DataStorePreferencesRepository @Inject constructor(
         val SAVE_FOLDER = stringPreferencesKey("last_save_folder")
         val UPDATE_REMINDER = stringPreferencesKey("update_reminder")
         val UPDATE_PROMPTED_AT = longPreferencesKey("update_prompted_at")
+        val REMEMBER_LOOK = booleanPreferencesKey("remember_last_enhancement")
+        val LOOK_MODE = stringPreferencesKey("last_enhancement_mode")
+        val LOOK_BRIGHTNESS = floatPreferencesKey("last_enhancement_brightness")
+        val LOOK_CONTRAST = floatPreferencesKey("last_enhancement_contrast")
     }
 }

@@ -6,6 +6,7 @@ import io.github.ukpratik.folio.core.domain.usecase.ApplyToAllPages
 import io.github.ukpratik.folio.core.domain.usecase.DeletePage
 import io.github.ukpratik.folio.core.domain.usecase.DuplicatePage
 import io.github.ukpratik.folio.core.domain.usecase.ResetPage
+import io.github.ukpratik.folio.core.domain.usecase.RememberLastEnhancement
 import io.github.ukpratik.folio.core.domain.usecase.RestorePage
 import io.github.ukpratik.folio.core.domain.usecase.RotatePage
 import io.github.ukpratik.folio.core.domain.usecase.SetEnhancement
@@ -20,9 +21,11 @@ import io.github.ukpratik.folio.core.model.PointF01
 import io.github.ukpratik.folio.core.model.Quad
 import io.github.ukpratik.folio.core.model.Rotation
 import io.github.ukpratik.folio.core.testing.FakeClock
+import io.github.ukpratik.folio.core.testing.FakePreferencesRepository
 import io.github.ukpratik.folio.core.testing.FakeDocumentRepository
 import io.github.ukpratik.folio.core.testing.FakePageRepository
 import kotlinx.coroutines.test.runTest
+import io.github.ukpratik.folio.core.model.UserPreferences
 import org.junit.Test
 
 class PageEditsTest {
@@ -83,11 +86,11 @@ class PageDetailEditsTest {
 
     @Test fun applyToAllCopiesTheLookAndUndoRestoresEachPage() = runTest {
         seed(3)
-        SetEnhancement(pages)(
+        SetEnhancement(pages, RememberLastEnhancement(FakePreferencesRepository()))(
             PageId("p1"), Enhancement(EnhancementMode.GRAYSCALE, Adjustments(0.2f, 0f)),
         )
         val bw = Enhancement(EnhancementMode.BW, Adjustments(0f, 0.3f))
-        val applyAll = ApplyToAllPages(pages)
+        val applyAll = ApplyToAllPages(pages, RememberLastEnhancement(FakePreferencesRepository()))
 
         val previous = applyAll(pages.current, bw)
         assertThat(pages.current.map { it.enhancement }.toSet()).containsExactly(bw)
@@ -114,5 +117,21 @@ class PageDetailEditsTest {
         val rotate = RotatePage(pages, docs)
         rotate(PageId("p0"), clockwise = false)
         assertThat(pages.current.single().rotation).isEqualTo(Rotation.R270)
+    }
+
+    @Test fun editsAreRememberedOnlyWhileTheSettingIsOn() = runTest {
+        seed(2)
+        val gray = Enhancement(EnhancementMode.GRAYSCALE, Adjustments(0.1f, 0.2f))
+        val off = FakePreferencesRepository()
+        SetEnhancement(pages, RememberLastEnhancement(off))(PageId("p0"), gray)
+        assertThat(off.preferences.value.lastEnhancement).isNull()
+
+        val on = FakePreferencesRepository(UserPreferences(rememberLastEnhancement = true))
+        SetEnhancement(pages, RememberLastEnhancement(on))(PageId("p0"), gray)
+        assertThat(on.preferences.value.lastEnhancement).isEqualTo(gray)
+
+        val bw = Enhancement(EnhancementMode.BW, Adjustments())
+        ApplyToAllPages(pages, RememberLastEnhancement(on))(pages.current, bw)
+        assertThat(on.preferences.value.lastEnhancement).isEqualTo(bw)
     }
 }
