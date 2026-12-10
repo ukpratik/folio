@@ -34,7 +34,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Unit tests
-        run: ./gradlew test --stacktrace
+        # No build cache: a cached test task skips writing core/processing/build/golden-pdfs, which the qpdf step checks.
+        run: ./gradlew test --stacktrace --no-build-cache
 
       - name: Validate generated PDFs with qpdf (ADR-0010)
         run: |
