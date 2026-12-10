@@ -26,7 +26,7 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
         with:
           # The Play build ships the NDK's 16 KB-aligned libc++_shared.so (ADR-0026), so release builds need the NDK.
           packages: "platforms;android-37.0 build-tools;36.0.0 ndk;28.2.13676358"
