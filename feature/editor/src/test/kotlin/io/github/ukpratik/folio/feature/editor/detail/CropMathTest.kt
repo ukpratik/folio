@@ -83,4 +83,18 @@ class CropMathTest {
         assertThat(CropMath.grab(quad, blx + 10f, bly - 10f, rect, touchRadiusPx = 72f, cornerPriorityPx = 48f))
             .isEqualTo(CropMath.Grab.OfCorner(Corner.BL))
     }
+
+    @Test fun aHandleOnTheScreenEdgeIsKeptFreeOfTheBackGesture() {
+        val dp = 2.625f // 420 dpi
+        val box = 48 * dp
+        val exclusion = CropMath.gestureExclusion(boxPx = box, reachPx = 24 * dp)
+        // A corner on the left screen edge: its 48 dp box is centred on x = 0, so it starts at -24 dp.
+        val boxLeftOnScreen = -box / 2
+        val blockedFromEdge = boxLeftOnScreen + exclusion.right
+        // Back is blocked across the whole handle and well past Android's edge-swipe inset (24–40 dp).
+        assertThat(boxLeftOnScreen + exclusion.left).isAtMost(0f)
+        assertThat(blockedFromEdge / dp).isAtLeast(48f)
+        // Two corners and a side handle per screen edge stay within Android's 200 dp limit.
+        assertThat(3 * exclusion.height / dp).isAtMost(200f)
+    }
 }

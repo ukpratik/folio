@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +48,8 @@ import kotlin.math.roundToInt
 private val HandleTouch = 48.dp
 private val HandleRadius = 12.dp
 private val EdgeHandleLength = 28.dp
+/** How far past a handle's touch box the system Back gesture is blocked, on each side (see [CropMath.gestureExclusion]). */
+private val GestureReach = 24.dp
 private val LoupeRadius = 52.dp
 private const val LOUPE_ZOOM = 2f
 private val Accent = Color(0xFF3FC7B5)
@@ -147,6 +150,7 @@ internal fun CropEditor(
 private fun EdgeNode(edge: Edge, quad: () -> Quad, rect: FitRect, onMove: (Quad) -> Unit) {
     val density = LocalDensity.current
     val half = with(density) { HandleTouch.toPx() } / 2
+    val reachPx = with(density) { GestureReach.toPx() }
     val label = stringResource(
         when (edge) {
             Edge.TOP -> R.string.detail_edge_top
@@ -173,6 +177,7 @@ private fun EdgeNode(edge: Edge, quad: () -> Quad, rect: FitRect, onMove: (Quad)
                 IntOffset((x - half).roundToInt(), (y - half).roundToInt())
             }
             .size(HandleTouch)
+            .backGestureFree(reachPx)
             .semantics {
                 contentDescription = label
                 customActions = actions.map { (name, step) ->
@@ -186,6 +191,7 @@ private fun EdgeNode(edge: Edge, quad: () -> Quad, rect: FitRect, onMove: (Quad)
 private fun HandleNode(corner: Corner, quad: () -> Quad, rect: FitRect, onMove: (Quad) -> Unit) {
     val density = LocalDensity.current
     val half = with(density) { HandleTouch.toPx() } / 2
+    val reachPx = with(density) { GestureReach.toPx() }
     val label = stringResource(
         when (corner) {
             Corner.TL -> R.string.detail_corner_tl
@@ -206,6 +212,7 @@ private fun HandleNode(corner: Corner, quad: () -> Quad, rect: FitRect, onMove: 
                 IntOffset((x - half).roundToInt(), (y - half).roundToInt())
             }
             .size(HandleTouch)
+            .backGestureFree(reachPx)
             .semantics {
                 contentDescription = label
                 customActions = listOf(
@@ -217,6 +224,10 @@ private fun HandleNode(corner: Corner, quad: () -> Quad, rect: FitRect, onMove: 
             },
     )
 }
+
+/** Lets a drag that starts on a handle at the screen edge move the handle instead of triggering system Back. */
+private fun Modifier.backGestureFree(reachPx: Float): Modifier =
+    systemGestureExclusion { CropMath.gestureExclusion(it.size.width.toFloat(), reachPx) }
 
 private fun DrawScope.drawFitted(image: ImageBitmap, rect: FitRect) {
     drawImage(

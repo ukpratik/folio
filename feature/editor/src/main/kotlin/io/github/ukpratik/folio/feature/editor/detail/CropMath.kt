@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.ukpratik.folio.feature.editor.detail
 
+import androidx.compose.ui.geometry.Rect
 import io.github.ukpratik.folio.core.model.PointF01
 import io.github.ukpratik.folio.core.model.Quad
 import io.github.ukpratik.folio.core.ui.geometry.FitRect
@@ -123,6 +124,15 @@ object CropMath {
             quad.with(edge.a, PointF01(a.x + d, a.y)).with(edge.b, PointF01(b.x + d, b.y))
         }
     }
+
+    /**
+     * The area kept free of the system Back gesture around a handle's touch box (side [boxPx], in the box's own
+     * coordinates). When the crop spans the full width, corners and side handles sit on the screen edge, where
+     * Android's edge swipe would otherwise win and leave the editor. The box is widened by [reachPx] on both sides
+     * and keeps its height, so the three handles on a side (2 corners + the side handle) stay well within
+     * Android's 200 dp exclusion limit per screen edge.
+     */
+    fun gestureExclusion(boxPx: Float, reachPx: Float): Rect = Rect(-reachPx, 0f, boxPx + reachPx, boxPx)
 
     /** The middle 60 % of a side grabs the side; the outer 20 % at each end is left to the corners. */
     private const val EDGE_GRAB_FROM = 0.2f
