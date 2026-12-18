@@ -50,7 +50,7 @@ class DataStoreReviewPromptRepositoryTest {
 
     @Test fun aBuildWithoutReviewPromptsNeverCreatesTheFile() = runTest {
         val prompts = ReviewPrompts(backgroundScope.repo(), ReviewPromptPolicy(FakeClock(), ZoneOffset.UTC), enabled = false)
-        assertThat(prompts.onExportSucceeded()).isFalse()
+        assertThat(prompts.onExportSucceeded(targetMetOrNoTarget = true)).isFalse()
         prompts.onRateTappedManually()
         assertThat(file().exists()).isFalse()
     }
@@ -59,7 +59,7 @@ class DataStoreReviewPromptRepositoryTest {
         val clock = FakeClock(now = 20_000L * 24 * 60 * 60 * 1000)
         val repo = backgroundScope.repo()
         val prompts = ReviewPrompts(repo, ReviewPromptPolicy(clock, ZoneOffset.UTC))
-        assertThat(prompts.onExportSucceeded()).isTrue()
+        assertThat(prompts.onExportSucceeded(targetMetOrNoTarget = true)).isTrue()
         prompts.onRateTappedManually()
         assertThat(repo.state.first()).isEqualTo(
             ReviewPromptState(firstSuccessDone = true, lastReviewAskEpochDay = 20_000, reviewAskCount = 1, rateTappedManually = true),

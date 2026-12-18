@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -142,7 +143,9 @@ class ResultViewModel @Inject constructor(
         if (savedState.get<Boolean>(ExportArgs.JUST_EXPORTED) == true) {
             savedState[ExportArgs.JUST_EXPORTED] = false
             viewModelScope.launch {
-                if (reviewPrompts.onExportSucceeded()) _effects.send(ResultEffect.AskForReview)
+                // Only when the export met its size target or had none: never right after "Couldn't get under…".
+                val targetMetOrNoTarget = state.first { it.loaded }.targetMet != false
+                if (reviewPrompts.onExportSucceeded(targetMetOrNoTarget)) _effects.send(ResultEffect.AskForReview)
             }
         }
     }

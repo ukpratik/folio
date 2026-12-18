@@ -1,1 +1,2 @@
-• Small improvements and fixes.
+• Crop handles near the edge of the screen are easier to drag.
+• Small fixes.

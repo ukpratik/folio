@@ -7,7 +7,7 @@ package io.github.ukpratik.folio.core.model
  * this only records whether and when Folio asked.
  */
 data class ReviewPromptState(
-    /** The milestone: at least one export finished (a missed size target still counts). */
+    /** The milestone: at least one export finished that met its size target or had none (a missed target doesn't count). */
     val firstSuccessDone: Boolean = false,
     /** Local calendar day (epoch day) of the last ask, or null if never asked. */
     val lastReviewAskEpochDay: Long? = null,

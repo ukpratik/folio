@@ -34,9 +34,13 @@ class ReviewPrompts(
     private val mutex = Mutex()
     private var askedThisSession = false
 
-    /** An export finished (a missed size target still counts). True: show the review flow now; the ask is already recorded. */
-    suspend fun onExportSucceeded(): Boolean = mutex.withLock {
-        if (!enabled) return false
+    /**
+     * An export finished. [targetMetOrNoTarget] is false when it missed its size target ("Couldn't get under…"):
+     * that isn't a success here, so it neither marks the milestone nor asks. True: show the review flow now; the ask
+     * is already recorded.
+     */
+    suspend fun onExportSucceeded(targetMetOrNoTarget: Boolean): Boolean = mutex.withLock {
+        if (!enabled || !targetMetOrNoTarget) return false
         repository.update { it.copy(firstSuccessDone = true) }
         if (!policy.shouldAsk(repository.state.first(), askedThisSession)) return false
         repository.update(policy::recordAsk)

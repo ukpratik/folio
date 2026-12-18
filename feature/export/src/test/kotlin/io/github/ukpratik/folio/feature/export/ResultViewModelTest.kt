@@ -58,12 +58,17 @@ class ResultViewModelTest {
     private var id = DocumentId("")
     private lateinit var handle: SavedStateHandle
 
-    private suspend fun vm(targetMet: Boolean?, offerAlternatives: Boolean = false, justExported: Boolean = false): ResultViewModel {
+    private suspend fun vm(
+        targetMet: Boolean?,
+        offerAlternatives: Boolean = false,
+        justExported: Boolean = false,
+        target: ByteSize? = ByteSize.kb(100),
+    ): ResultViewModel {
         id = documents.create("Marksheet").id
         val pdf = files.outputFile(id, "Marksheet.pdf").apply { parentFile!!.mkdirs(); writeBytes(ByteArray(142_000)) }
         documents.markExported(
             id,
-            ExportResult(ExportFormat.PDF, listOf(pdf.path), ByteSize(142_000), 3, ByteSize.kb(100), targetMet, Instant.EPOCH),
+            ExportResult(ExportFormat.PDF, listOf(pdf.path), ByteSize(142_000), 3, target, targetMet, Instant.EPOCH),
         )
         return ResultViewModel(
             SavedStateHandle(mapOf("documentId" to id.value, "offerAlternatives" to offerAlternatives, "justExported" to justExported))
@@ -189,9 +194,19 @@ class ResultViewModelTest {
         assertThat(reviewState.state.value.reviewAskCount).isEqualTo(1)
     }
 
-    @Test fun aMissedSizeTargetStillCountsAsSuccess() = runTest {
-        val vm = vm(targetMet = false, offerAlternatives = true, justExported = true)
+    @Test fun anExportWithoutASizeTargetAsksForAReview() = runTest {
+        val vm = vm(targetMet = null, justExported = true, target = null)
         vm.effects.test { assertThat(awaitItem()).isEqualTo(ResultEffect.AskForReview) }
+        assertThat(reviewState.state.value.firstSuccessDone).isTrue()
+        assertThat(reviewState.state.value.reviewAskCount).isEqualTo(1)
+    }
+
+    /** "Couldn't get under…" isn't a success for the rating prompt: no ask and no milestone (1.0.5 QA MIN-5). */
+    @Test fun aMissedSizeTargetNeitherAsksNorCountsAsSuccess() = runTest {
+        val vm = vm(targetMet = false, offerAlternatives = true, justExported = true)
+        assertThat(vm.loaded().overLimit).isTrue()
+        vm.effects.test { expectNoEvents() }
+        assertThat(reviewState.state.value).isEqualTo(ReviewPromptState())
     }
 
     @Test fun reopeningAnExportedDocumentFromRecentsNeverAsks() = runTest {

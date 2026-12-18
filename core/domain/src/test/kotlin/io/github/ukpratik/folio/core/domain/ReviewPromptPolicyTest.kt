@@ -95,38 +95,47 @@ class ReviewPromptsTest {
     private fun prompts() = ReviewPrompts(repo, ReviewPromptPolicy(clock, zone))
 
     @Test fun firstExportMarksTheMilestoneAndAsks() = runTest {
-        assertThat(prompts().onExportSucceeded()).isTrue()
+        assertThat(prompts().onExportSucceeded(targetMetOrNoTarget = true)).isTrue()
         assertThat(repo.state.value).isEqualTo(
             ReviewPromptState(firstSuccessDone = true, lastReviewAskEpochDay = 20_000, reviewAskCount = 1),
         )
     }
 
+    @Test fun aMissedSizeTargetNeitherAsksNorMarksTheMilestone() = runTest {
+        // "Couldn't get under…" isn't a success for the rating prompt (MIN-5 of the 1.0.5 QA run).
+        assertThat(prompts().onExportSucceeded(targetMetOrNoTarget = false)).isFalse()
+        assertThat(repo.state.value).isEqualTo(ReviewPromptState())
+        assertThat(repo.updates).isEqualTo(0)
+        // A later export that meets its target (or has none) asks as before.
+        assertThat(prompts().onExportSucceeded(targetMetOrNoTarget = true)).isTrue()
+    }
+
     @Test fun onlyOncePerSessionEvenOnALaterDay() = runTest {
         val session = prompts()
-        assertThat(session.onExportSucceeded()).isTrue()
+        assertThat(session.onExportSucceeded(targetMetOrNoTarget = true)).isTrue()
         clock.now += day
-        assertThat(session.onExportSucceeded()).isFalse()
+        assertThat(session.onExportSucceeded(targetMetOrNoTarget = true)).isFalse()
         assertThat(repo.state.value.reviewAskCount).isEqualTo(1)
     }
 
     @Test fun aNewSessionTheSameDayDoesNotAsk() = runTest {
-        assertThat(prompts().onExportSucceeded()).isTrue()
-        assertThat(prompts().onExportSucceeded()).isFalse()
+        assertThat(prompts().onExportSucceeded(targetMetOrNoTarget = true)).isTrue()
+        assertThat(prompts().onExportSucceeded(targetMetOrNoTarget = true)).isFalse()
     }
 
     @Test fun aNewSessionTheNextDayAsksUntilTheCap() = runTest {
         repeat(ReviewPromptPolicy.MAX_ASKS) {
-            assertThat(prompts().onExportSucceeded()).isTrue()
+            assertThat(prompts().onExportSucceeded(targetMetOrNoTarget = true)).isTrue()
             clock.now += day
         }
-        assertThat(prompts().onExportSucceeded()).isFalse()
+        assertThat(prompts().onExportSucceeded(targetMetOrNoTarget = true)).isFalse()
         assertThat(repo.state.value.reviewAskCount).isEqualTo(5)
     }
 
     @Test fun aBuildWithoutReviewPromptsNeverAsksOrWritesTheNote() = runTest {
         // F-Droid: no rating sheet and, as the privacy policy says, no local note of asks either.
         val fdroid = ReviewPrompts(repo, ReviewPromptPolicy(clock, zone), enabled = false)
-        assertThat(fdroid.onExportSucceeded()).isFalse()
+        assertThat(fdroid.onExportSucceeded(targetMetOrNoTarget = true)).isFalse()
         fdroid.onRateTappedManually()
         assertThat(repo.state.value).isEqualTo(ReviewPromptState())
         assertThat(repo.updates).isEqualTo(0)
@@ -134,7 +143,7 @@ class ReviewPromptsTest {
 
     @Test fun manualRateTapStopsAllAsks() = runTest {
         prompts().onRateTappedManually()
-        assertThat(prompts().onExportSucceeded()).isFalse()
+        assertThat(prompts().onExportSucceeded(targetMetOrNoTarget = true)).isFalse()
         assertThat(repo.state.value.firstSuccessDone).isTrue()
         assertThat(repo.state.value.reviewAskCount).isEqualTo(0)
     }
