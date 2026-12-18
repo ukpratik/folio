@@ -1,8 +1,8 @@
 [versions]
 # Build — pin latest stable; Dependabot opens monthly upgrade PRs (ADR-0017)
 agp = "9.4.1"
-kotlin = "2.4.20"
-ksp = "2.3.12"
+kotlin = "2.4.21"
+ksp = "2.3.14"
 # Android
 compileSdk = "37"
 targetSdk = "36"
@@ -18,7 +18,7 @@ hiltNavigationCompose = "1.4.0"
 room = "2.8.5"
 datastore = "1.2.1"
 coroutines = "1.11.0"
-serialization = "1.11.0"
+serialization = "1.13.0"
 timber = "5.0.1"
 profileinstaller = "1.4.1"
 javaxInject = "1"
