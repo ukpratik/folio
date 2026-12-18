@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.ukpratik.folio.core.domain.repository.PreferencesRepository
+import io.github.ukpratik.folio.core.domain.review.ReviewPrompts
 import io.github.ukpratik.folio.core.model.AppInfo
 import io.github.ukpratik.folio.core.model.ExportSettings
 import io.github.ukpratik.folio.core.model.PageSize
@@ -34,12 +35,16 @@ sealed interface SettingsIntent {
     data class SetQuality(val quality: QualityPreset) : SettingsIntent
     data class SetUpdateReminder(val reminder: UpdateReminder) : SettingsIntent
     data class SetRememberLastEnhancement(val enabled: Boolean) : SettingsIntent
+
+    /** "Rate Folio" was tapped: the user rated (or chose not to) on their own, so Folio never asks for a rating. */
+    data object RateTapped : SettingsIntent
 }
 
 /** S8 (FR-34): defaults for new documents. Existing documents keep their own remembered settings. */
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val preferences: PreferencesRepository,
+    private val reviewPrompts: ReviewPrompts,
     appInfo: AppInfo,
 ) : ViewModel() {
     private val region: String = Locale.getDefault().country
@@ -66,6 +71,7 @@ class SettingsViewModel @Inject constructor(
                 is SettingsIntent.SetRememberLastEnhancement -> preferences.update {
                     it.copy(rememberLastEnhancement = intent.enabled, lastEnhancement = if (intent.enabled) it.lastEnhancement else null)
                 }
+                SettingsIntent.RateTapped -> reviewPrompts.onRateTappedManually()
             }
         }
     }

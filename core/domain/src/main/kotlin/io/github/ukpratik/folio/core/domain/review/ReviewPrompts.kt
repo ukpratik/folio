@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.github.ukpratik.folio.core.domain.review
+
+import io.github.ukpratik.folio.core.model.ReviewPromptState
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/** Local-only store for [ReviewPromptState]. */
+interface ReviewPromptRepository {
+    val state: Flow<ReviewPromptState>
+    suspend fun update(transform: (ReviewPromptState) -> ReviewPromptState)
+}
+
+/**
+ * Decides, after a successful export, whether to ask for a Play rating now ([ReviewPromptPolicy]), and records
+ * the ask. One instance per process, so "this session" means this app process.
+ */
+@Singleton
+class ReviewPrompts @Inject constructor(
+    private val repository: ReviewPromptRepository,
+    private val policy: ReviewPromptPolicy,
+) {
+    private val mutex = Mutex()
+    private var askedThisSession = false
+
+    /** An export finished (a missed size target still counts). True: show the review flow now; the ask is already recorded. */
+    suspend fun onExportSucceeded(): Boolean = mutex.withLock {
+        repository.update { it.copy(firstSuccessDone = true) }
+        if (!policy.shouldAsk(repository.state.first(), askedThisSession)) return false
+        repository.update(policy::recordAsk)
+        askedThisSession = true
+        true
+    }
+
+    /** Settings → "Rate Folio": the user went to the store themselves, so Folio never asks again. */
+    suspend fun onRateTappedManually() = repository.update { it.copy(rateTappedManually = true) }
+}

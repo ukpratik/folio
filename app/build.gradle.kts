@@ -13,8 +13,8 @@ android {
 
     defaultConfig {
         applicationId = "io.github.ukpratik.folio" // F-Droid; the Play flavour adds ".play" (ADR-0025)
-        versionCode = 5
-        versionName = "1.0.4"
+        versionCode = 6
+        versionName = "1.0.5"
         // Settings → Send feedback recipient. Set `folio.feedbackEmail` in gradle.properties; blank lets the user choose.
         buildConfigField("String", "FEEDBACK_EMAIL", "\"${providers.gradleProperty("folio.feedbackEmail").getOrElse("")}\"")
         // Phones are ARM. Dropping x86/x86_64 keeps OpenCV's native code out of the APK (NFR-08).
@@ -67,6 +67,7 @@ android {
             applicationIdSuffix = ".play"
             buildConfigField("String", "RATE_URL", "\"market://details?id=io.github.ukpratik.folio.play\"")
             buildConfigField("boolean", "UPDATE_PROMPTS", "true")
+            proguardFiles("proguard-play.pro")
         }
         create("fdroid") {
             dimension = "store"
@@ -118,7 +119,7 @@ aboutLibraries {
         // Everything shipped must be GPL-3.0-compatible. A new licence fails the build until reviewed.
         strictMode = com.mikepenz.aboutlibraries.plugin.StrictMode.FAIL
         allowedLicenses.addAll("Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "OFL-1.1")
-        // D-48: Google's in-app update library, Play build only. Allowed for these Google groups and nothing else.
+        // D-48: Google's in-app update and in-app review libraries, Play build only. Allowed for these Google groups and nothing else.
         allowedLicensesMap = mapOf(
             "PCSDKToS" to listOf("com.google.android.play"),
             "ASDKL" to listOf("com.google.android.gms"),
@@ -150,6 +151,8 @@ dependencies {
 
     // Play build only (D-48): update prompts via the Play Store app. Closed source, so never in the F-Droid build.
     "playImplementation"(libs.play.app.update.ktx)
+    // Play build only: the in-app rating sheet after a finished export (ReviewPromptPolicy decides when).
+    "playImplementation"(libs.play.review.ktx)
 
     // Debug only: finds leaked screens/ViewModels. Never in release (permission gate checks release APKs).
     debugImplementation(libs.leakcanary)

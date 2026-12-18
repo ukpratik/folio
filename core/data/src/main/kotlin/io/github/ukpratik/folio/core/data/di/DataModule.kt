@@ -15,6 +15,7 @@ import io.github.ukpratik.folio.core.data.db.PageDao
 import io.github.ukpratik.folio.core.data.files.ContentResolverSaveDestinations
 import io.github.ukpratik.folio.core.data.files.FileStore
 import io.github.ukpratik.folio.core.data.prefs.DataStorePreferencesRepository
+import io.github.ukpratik.folio.core.data.prefs.DataStoreReviewPromptRepository
 import io.github.ukpratik.folio.core.data.repo.RoomDocumentRepository
 import io.github.ukpratik.folio.core.data.repo.RoomPageRepository
 import io.github.ukpratik.folio.core.domain.repository.DocumentRepository
@@ -22,6 +23,7 @@ import io.github.ukpratik.folio.core.domain.files.DocumentFiles
 import io.github.ukpratik.folio.core.domain.files.SaveDestinations
 import io.github.ukpratik.folio.core.domain.repository.PageRepository
 import io.github.ukpratik.folio.core.domain.repository.PreferencesRepository
+import io.github.ukpratik.folio.core.domain.review.ReviewPromptRepository
 import javax.inject.Singleton
 
 @Module
@@ -44,6 +46,8 @@ internal abstract class RepositoryModule {
     @Binds abstract fun pages(impl: RoomPageRepository): PageRepository
 
     @Binds abstract fun preferences(impl: DataStorePreferencesRepository): PreferencesRepository
+
+    @Binds abstract fun reviewPrompts(impl: DataStoreReviewPromptRepository): ReviewPromptRepository
 
     @Binds @Singleton abstract fun files(impl: FileStore): DocumentFiles
 

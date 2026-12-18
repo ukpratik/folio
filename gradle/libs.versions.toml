@@ -37,6 +37,7 @@ leakcanary = "2.14"
 benchmark = "1.5.0"
 uiautomator = "2.4.0"
 playAppUpdate = "2.1.0"
+playReview = "2.0.2"
 # Test
 junit = "4.13.2"
 truth = "1.4.5"
@@ -93,6 +94,7 @@ androidx-test-runner = { module = "androidx.test:runner", version.ref = "android
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 timber = { module = "com.jakewharton.timber:timber", version.ref = "timber" }
 play-app-update-ktx = { module = "com.google.android.play:app-update-ktx", version.ref = "playAppUpdate" }
+play-review-ktx = { module = "com.google.android.play:review-ktx", version.ref = "playReview" }
 aboutlibraries-compose-m3 = { module = "com.mikepenz:aboutlibraries-compose-m3", version.ref = "aboutLibraries" }
 leakcanary = { module = "com.squareup.leakcanary:leakcanary-android", version.ref = "leakcanary" }
 androidx-benchmark-macro = { module = "androidx.benchmark:benchmark-macro-junit4", version.ref = "benchmark" }

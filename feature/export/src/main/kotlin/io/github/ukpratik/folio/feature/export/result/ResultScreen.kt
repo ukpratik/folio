@@ -61,6 +61,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.github.ukpratik.folio.core.model.ByteSize
@@ -83,7 +85,11 @@ import io.github.ukpratik.folio.feature.export.preview.PdfPageImage
 import io.github.ukpratik.folio.feature.export.preview.rememberPdfPages
 import io.github.ukpratik.folio.feature.export.sheet.extension
 import java.io.File
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/** How long "PDF ready" shows before Play's review sheet may appear. */
+private const val REVIEW_PAUSE_MS = 1_000L
 
 @Composable
 internal fun ResultRoute(
@@ -91,12 +97,14 @@ internal fun ResultRoute(
     onEdit: () -> Unit,
     onReexport: () -> Unit,
     onPreview: () -> Unit,
+    onAskForReview: () -> Unit,
     viewModel: ResultViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val save = rememberSaveExportLauncher { uri -> viewModel.onIntent(ResultIntent.SaveTo(uri)) }
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
@@ -104,6 +112,11 @@ internal fun ResultRoute(
                 is ResultEffect.ShowMessage -> scope.launch { snackbar.showSnackbar(effect.text.resolveWith(context)) }
                 ResultEffect.Reexporting -> onReexport()
                 ResultEffect.Close -> onClose()
+                // Let "PDF ready" settle first, and never pop it over another app (share sheet, file picker).
+                ResultEffect.AskForReview -> scope.launch {
+                    delay(REVIEW_PAUSE_MS)
+                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) onAskForReview()
+                }
             }
         }
     }

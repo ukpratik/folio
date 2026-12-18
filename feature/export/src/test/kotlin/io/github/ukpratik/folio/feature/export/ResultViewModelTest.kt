@@ -4,6 +4,8 @@ package io.github.ukpratik.folio.feature.export
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import io.github.ukpratik.folio.core.domain.review.ReviewPromptPolicy
+import io.github.ukpratik.folio.core.domain.review.ReviewPrompts
 import io.github.ukpratik.folio.core.domain.usecase.ExportDocument
 import io.github.ukpratik.folio.core.domain.usecase.ExportInBlackAndWhite
 import io.github.ukpratik.folio.core.domain.usecase.RenameDocument
@@ -18,11 +20,14 @@ import io.github.ukpratik.folio.core.model.PageStatus
 import io.github.ukpratik.folio.core.model.DocumentId
 import io.github.ukpratik.folio.core.model.ExportFormat
 import io.github.ukpratik.folio.core.model.ExportResult
+import io.github.ukpratik.folio.core.model.ReviewPromptState
+import io.github.ukpratik.folio.core.testing.FakeClock
 import io.github.ukpratik.folio.core.testing.FakeDocumentFiles
 import io.github.ukpratik.folio.core.testing.FakeDocumentRepository
 import io.github.ukpratik.folio.core.testing.FakeExportEngine
 import io.github.ukpratik.folio.core.testing.FakePageRepository
 import io.github.ukpratik.folio.core.testing.FakePreferencesRepository
+import io.github.ukpratik.folio.core.testing.FakeReviewPromptRepository
 import io.github.ukpratik.folio.core.testing.FakeSaveDestinations
 import io.github.ukpratik.folio.core.testing.MainDispatcherRule
 import io.github.ukpratik.folio.core.ui.text.UiText
@@ -32,6 +37,7 @@ import io.github.ukpratik.folio.feature.export.result.ResultState
 import io.github.ukpratik.folio.feature.export.result.ResultViewModel
 import io.github.ukpratik.folio.feature.export.result.OutputFile
 import java.time.Instant
+import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -47,9 +53,12 @@ class ResultViewModelTest {
     private val engine = FakeExportEngine()
     private val destinations = FakeSaveDestinations()
     private val preferences = FakePreferencesRepository()
+    private val reviewState = FakeReviewPromptRepository()
+    private val reviewPrompts = ReviewPrompts(reviewState, ReviewPromptPolicy(FakeClock(), ZoneOffset.UTC))
     private var id = DocumentId("")
+    private lateinit var handle: SavedStateHandle
 
-    private suspend fun vm(targetMet: Boolean?, offerAlternatives: Boolean = false): ResultViewModel {
+    private suspend fun vm(targetMet: Boolean?, offerAlternatives: Boolean = false, justExported: Boolean = false): ResultViewModel {
         id = documents.create("Marksheet").id
         val pdf = files.outputFile(id, "Marksheet.pdf").apply { parentFile!!.mkdirs(); writeBytes(ByteArray(142_000)) }
         documents.markExported(
@@ -57,13 +66,15 @@ class ResultViewModelTest {
             ExportResult(ExportFormat.PDF, listOf(pdf.path), ByteSize(142_000), 3, ByteSize.kb(100), targetMet, Instant.EPOCH),
         )
         return ResultViewModel(
-            SavedStateHandle(mapOf("documentId" to id.value, "offerAlternatives" to offerAlternatives)),
+            SavedStateHandle(mapOf("documentId" to id.value, "offerAlternatives" to offerAlternatives, "justExported" to justExported))
+                .also { handle = it },
             documents,
             pages,
             preferences,
             RenameDocument(documents, files),
             SaveExport(documents, destinations, preferences),
             ExportInBlackAndWhite(documents, pages, ExportDocument(documents, engine)),
+            reviewPrompts,
             UnconfinedTestDispatcher(),
         )
     }
@@ -169,5 +180,36 @@ class ResultViewModelTest {
         var item = awaitItem()
         while (!item.loaded) item = awaitItem()
         return item
+    }
+
+    @Test fun firstFinishedExportAsksForAReview() = runTest {
+        val vm = vm(targetMet = true, justExported = true)
+        vm.effects.test { assertThat(awaitItem()).isEqualTo(ResultEffect.AskForReview) }
+        assertThat(reviewState.state.value.firstSuccessDone).isTrue()
+        assertThat(reviewState.state.value.reviewAskCount).isEqualTo(1)
+    }
+
+    @Test fun aMissedSizeTargetStillCountsAsSuccess() = runTest {
+        val vm = vm(targetMet = false, offerAlternatives = true, justExported = true)
+        vm.effects.test { assertThat(awaitItem()).isEqualTo(ResultEffect.AskForReview) }
+    }
+
+    @Test fun reopeningAnExportedDocumentFromRecentsNeverAsks() = runTest {
+        vm(targetMet = true, justExported = false)
+        assertThat(reviewState.state.value).isEqualTo(ReviewPromptState())
+    }
+
+    @Test fun doesNotAskWhenThePolicySaysNo() = runTest {
+        reviewState.state.value = ReviewPromptState(firstSuccessDone = true, rateTappedManually = true)
+        val vm = vm(targetMet = true, justExported = true)
+        vm.effects.test { expectNoEvents() }
+    }
+
+    @Test fun aRecreatedScreenDoesNotCountTheSameExportAgain() = runTest {
+        val first = vm(targetMet = true, justExported = true)
+        first.effects.test { awaitItem() }
+        // The flag is cleared in the screen's saved state, so a restored screen starts without it.
+        assertThat(handle.get<Boolean>("justExported")).isFalse()
+        assertThat(reviewState.state.value.reviewAskCount).isEqualTo(1)
     }
 }

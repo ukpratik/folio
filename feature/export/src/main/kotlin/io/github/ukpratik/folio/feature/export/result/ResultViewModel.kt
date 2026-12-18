@@ -11,6 +11,7 @@ import io.github.ukpratik.folio.core.domain.error.Outcome
 import io.github.ukpratik.folio.core.domain.repository.DocumentRepository
 import io.github.ukpratik.folio.core.domain.repository.PageRepository
 import io.github.ukpratik.folio.core.domain.repository.PreferencesRepository
+import io.github.ukpratik.folio.core.domain.review.ReviewPrompts
 import io.github.ukpratik.folio.core.domain.usecase.ExportInBlackAndWhite
 import io.github.ukpratik.folio.core.domain.usecase.RenameDocument
 import io.github.ukpratik.folio.core.domain.usecase.SaveExport
@@ -88,6 +89,9 @@ sealed interface ResultEffect {
 
     /** The document is gone (deleted from another screen). */
     data object Close : ResultEffect
+
+    /** A natural pause after a successful export: show Play's in-app review flow (Play build; a no-op on F-Droid). */
+    data object AskForReview : ResultEffect
 }
 
 /** S7a–c, S7e. */
@@ -100,6 +104,7 @@ class ResultViewModel @Inject constructor(
     private val renameDocument: RenameDocument,
     private val saveExport: SaveExport,
     private val exportInBlackAndWhite: ExportInBlackAndWhite,
+    private val reviewPrompts: ReviewPrompts,
     @IoDispatcher io: CoroutineDispatcher,
 ) : ViewModel() {
     private val documentId = DocumentId(checkNotNull(savedState.get<String>(ExportArgs.DOCUMENT_ID)))
@@ -131,6 +136,16 @@ class ResultViewModel @Inject constructor(
         )
         state.copy(showAlternatives = offer && state.overLimit)
     }.flowOn(io).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ResultState())
+
+    init {
+        // Once per finished export: cleared so a recreated screen (rotation, process restart) doesn't count it again.
+        if (savedState.get<Boolean>(ExportArgs.JUST_EXPORTED) == true) {
+            savedState[ExportArgs.JUST_EXPORTED] = false
+            viewModelScope.launch {
+                if (reviewPrompts.onExportSucceeded()) _effects.send(ResultEffect.AskForReview)
+            }
+        }
+    }
 
     fun onIntent(intent: ResultIntent) {
         viewModelScope.launch {

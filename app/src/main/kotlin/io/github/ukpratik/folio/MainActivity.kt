@@ -10,17 +10,21 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.ukpratik.folio.core.ui.theme.FolioTheme
+import io.github.ukpratik.folio.review.ReviewLauncher
 import io.github.ukpratik.folio.update.UpdateDialog
 import io.github.ukpratik.folio.update.UpdateLauncher
 import javax.inject.Inject
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
 
     @Inject lateinit var updateLauncher: UpdateLauncher
+    @Inject lateinit var reviewLauncher: ReviewLauncher
 
     /** Play's update screen. If the user backs out of a required update, it's offered again on resume. */
     private val updateFlow = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { }
@@ -32,7 +36,10 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) handleShare(intent)
         setContent {
             FolioTheme {
-                FolioNavHost(mainEffects = viewModel.effects)
+                FolioNavHost(
+                    mainEffects = viewModel.effects,
+                    onAskForReview = { lifecycleScope.launch { reviewLauncher.launch(this@MainActivity) } },
+                )
                 val prompt by viewModel.updatePrompt.collectAsStateWithLifecycle()
                 prompt?.let {
                     UpdateDialog(

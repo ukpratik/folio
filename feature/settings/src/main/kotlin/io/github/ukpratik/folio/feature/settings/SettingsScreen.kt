@@ -75,7 +75,10 @@ internal fun SettingsRoute(
         onBack = onBack,
         onPrivacy = onPrivacy,
         onFeedback = { context.sendFeedback(state.appInfo) },
-        onRate = { context.openStoreListing(state.appInfo) },
+        onRate = {
+            viewModel.onIntent(SettingsIntent.RateTapped)
+            context.openStoreListing(state.appInfo)
+        },
         onLicences = onLicences,
     )
 }

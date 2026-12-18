@@ -29,7 +29,7 @@ import kotlinx.coroutines.flow.Flow
 
 /** Composes the feature graphs. Features never reference each other; all cross-feature navigation lives here. */
 @Composable
-fun FolioNavHost(mainEffects: Flow<MainEffect>) {
+fun FolioNavHost(mainEffects: Flow<MainEffect>, onAskForReview: () -> Unit) {
     val nav = rememberNavController()
     LaunchedEffect(nav) {
         mainEffects.collect { effect ->
@@ -74,13 +74,14 @@ fun FolioNavHost(mainEffects: Flow<MainEffect>) {
         exportGraph(
             // The result replaces everything above Home: Back from a finished document goes Home (S7).
             onExportFinished = { id, missed ->
-                nav.navigate(ResultDestination(id.value, offerAlternatives = missed)) { popUpTo<HomeDestination>() }
+                nav.navigate(ResultDestination(id.value, offerAlternatives = missed, justExported = true)) { popUpTo<HomeDestination>() }
             },
             onBackToPages = nav::backToEditor,
             onReexport = { id -> nav.navigate(ProcessingDestination(id.value)) { popUpTo<HomeDestination>() } },
             onOpenPreview = { nav.navigate(PreviewDestination(it.value)) },
             onCloseResult = { nav.popBackStack<HomeDestination>(inclusive = false) },
             onBack = { nav.popBackStack() },
+            onAskForReview = onAskForReview,
         )
     }
 }

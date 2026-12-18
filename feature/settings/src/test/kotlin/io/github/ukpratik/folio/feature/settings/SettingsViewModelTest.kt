@@ -5,7 +5,12 @@ import com.google.common.truth.Truth.assertThat
 import io.github.ukpratik.folio.core.model.AppInfo
 import io.github.ukpratik.folio.core.model.PageSize
 import io.github.ukpratik.folio.core.model.QualityPreset
+import io.github.ukpratik.folio.core.domain.review.ReviewPromptPolicy
+import io.github.ukpratik.folio.core.domain.review.ReviewPrompts
+import io.github.ukpratik.folio.core.testing.FakeClock
 import io.github.ukpratik.folio.core.testing.FakePreferencesRepository
+import io.github.ukpratik.folio.core.testing.FakeReviewPromptRepository
+import java.time.ZoneOffset
 import io.github.ukpratik.folio.core.testing.MainDispatcherRule
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -20,7 +25,13 @@ class SettingsViewModelTest {
 
     private val preferences = FakePreferencesRepository()
     private val info = AppInfo("1.0.0", "market://details?id=x", "", 0)
-    private val vm by lazy { SettingsViewModel(preferences, info) }
+    private val reviewState = FakeReviewPromptRepository()
+    private val vm by lazy { SettingsViewModel(preferences, ReviewPrompts(reviewState, ReviewPromptPolicy(FakeClock(), ZoneOffset.UTC)), info) }
+
+    @Test fun tappingRateFolioStopsRatingPrompts() = runTest {
+        vm.onIntent(SettingsIntent.RateTapped)
+        assertThat(reviewState.state.value.rateTappedManually).isTrue()
+    }
 
     @Test fun choicesAreSavedAsDefaults() = runTest {
         vm.onIntent(SettingsIntent.SetPageSize(PageSize.LEGAL))
