@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.ukpratik.folio.core.domain.review
 
+import io.github.ukpratik.folio.core.model.AppInfo
 import io.github.ukpratik.folio.core.model.ReviewPromptState
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -18,17 +19,24 @@ interface ReviewPromptRepository {
 /**
  * Decides, after a successful export, whether to ask for a Play rating now ([ReviewPromptPolicy]), and records
  * the ask. One instance per process, so "this session" means this app process.
+ *
+ * [enabled] is false in the F-Droid build: it never asks and never writes the review note (privacy policy §5).
  */
 @Singleton
-class ReviewPrompts @Inject constructor(
+class ReviewPrompts(
     private val repository: ReviewPromptRepository,
     private val policy: ReviewPromptPolicy,
+    private val enabled: Boolean = true,
 ) {
+    @Inject constructor(repository: ReviewPromptRepository, policy: ReviewPromptPolicy, appInfo: AppInfo) :
+        this(repository, policy, appInfo.supportsReviewPrompts)
+
     private val mutex = Mutex()
     private var askedThisSession = false
 
     /** An export finished (a missed size target still counts). True: show the review flow now; the ask is already recorded. */
     suspend fun onExportSucceeded(): Boolean = mutex.withLock {
+        if (!enabled) return false
         repository.update { it.copy(firstSuccessDone = true) }
         if (!policy.shouldAsk(repository.state.first(), askedThisSession)) return false
         repository.update(policy::recordAsk)
@@ -37,5 +45,7 @@ class ReviewPrompts @Inject constructor(
     }
 
     /** Settings → "Rate Folio": the user went to the store themselves, so Folio never asks again. */
-    suspend fun onRateTappedManually() = repository.update { it.copy(rateTappedManually = true) }
+    suspend fun onRateTappedManually() {
+        if (enabled) repository.update { it.copy(rateTappedManually = true) }
+    }
 }

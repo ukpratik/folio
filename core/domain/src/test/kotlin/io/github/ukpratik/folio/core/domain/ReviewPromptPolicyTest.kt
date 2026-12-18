@@ -123,6 +123,15 @@ class ReviewPromptsTest {
         assertThat(repo.state.value.reviewAskCount).isEqualTo(5)
     }
 
+    @Test fun aBuildWithoutReviewPromptsNeverAsksOrWritesTheNote() = runTest {
+        // F-Droid: no rating sheet and, as the privacy policy says, no local note of asks either.
+        val fdroid = ReviewPrompts(repo, ReviewPromptPolicy(clock, zone), enabled = false)
+        assertThat(fdroid.onExportSucceeded()).isFalse()
+        fdroid.onRateTappedManually()
+        assertThat(repo.state.value).isEqualTo(ReviewPromptState())
+        assertThat(repo.updates).isEqualTo(0)
+    }
+
     @Test fun manualRateTapStopsAllAsks() = runTest {
         prompts().onRateTappedManually()
         assertThat(prompts().onExportSucceeded()).isFalse()

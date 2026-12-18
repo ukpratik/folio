@@ -48,6 +48,13 @@ class DataStoreReviewPromptRepositoryTest {
         assertThat(repo.state.first().lastReviewAskEpochDay).isNull()
     }
 
+    @Test fun aBuildWithoutReviewPromptsNeverCreatesTheFile() = runTest {
+        val prompts = ReviewPrompts(backgroundScope.repo(), ReviewPromptPolicy(FakeClock(), ZoneOffset.UTC), enabled = false)
+        assertThat(prompts.onExportSucceeded()).isFalse()
+        prompts.onRateTappedManually()
+        assertThat(file().exists()).isFalse()
+    }
+
     @Test fun useCaseWritesThroughToTheFile() = runTest {
         val clock = FakeClock(now = 20_000L * 24 * 60 * 60 * 1000)
         val repo = backgroundScope.repo()

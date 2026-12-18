@@ -15,4 +15,6 @@ data class AppInfo(
     val licencesResId: Int,
     /** Play build only: update prompts come from the Play Store app (F-Droid's client handles its own). */
     val supportsUpdatePrompts: Boolean = false,
+    /** Play build only: Play's in-app rating sheet, and the local note of when Folio asked (F-Droid has neither). */
+    val supportsReviewPrompts: Boolean = false,
 )

@@ -67,12 +67,14 @@ android {
             applicationIdSuffix = ".play"
             buildConfigField("String", "RATE_URL", "\"market://details?id=io.github.ukpratik.folio.play\"")
             buildConfigField("boolean", "UPDATE_PROMPTS", "true")
+            buildConfigField("boolean", "REVIEW_PROMPTS", "true")
             proguardFiles("proguard-play.pro")
         }
         create("fdroid") {
             dimension = "store"
             buildConfigField("String", "RATE_URL", "\"https://f-droid.org/packages/io.github.ukpratik.folio/\"")
             buildConfigField("boolean", "UPDATE_PROMPTS", "false")
+            buildConfigField("boolean", "REVIEW_PROMPTS", "false")
         }
     }
 

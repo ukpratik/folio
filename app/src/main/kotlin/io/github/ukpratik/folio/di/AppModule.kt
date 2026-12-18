@@ -45,6 +45,7 @@ object AppModule {
         feedbackEmail = BuildConfig.FEEDBACK_EMAIL,
         licencesResId = R.raw.aboutlibraries,
         supportsUpdatePrompts = BuildConfig.UPDATE_PROMPTS,
+        supportsReviewPrompts = BuildConfig.REVIEW_PROMPTS,
     )
 
     @Provides @Singleton
